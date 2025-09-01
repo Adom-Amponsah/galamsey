@@ -1,0 +1,44 @@
+{
+  "analysis_date": "2025-08-27T07:59:31.667049",
+  "total_aois_analyzed": 5,
+  "successful_analyses": 5,
+  "failed_analyses": 0,
+  "high_risk_areas": [
+    {
+      "name": "Tarkwa",
+      "change_percentage": 38.88,
+      "mining_areas_detected": 5,
+      "risk_level": "High"
+    },
+    {
+      "name": "Prestea",
+      "change_percentage": 25.22,
+      "mining_areas_detected": 0,
+      "risk_level": "High"
+    },
+    {
+      "name": "Dunkwa_On_Offin",
+      "change_percentage": 19.44,
+      "mining_areas_detected": 0,
+      "risk_level": "Medium"
+    },
+    {
+      "name": "Tontokrom",
+      "change_percentage": 26.96,
+      "mining_areas_detected": 2,
+      "risk_level": "Medium"
+    },
+    {
+      "name": "Gbane",
+      "change_percentage": 56.14,
+      "mining_areas_detected": 0,
+      "risk_level": "Medium"
+    }
+  ],
+  "medium_risk_areas": [],
+  "low_risk_areas": [],
+  "overall_recommendations": [
+    "URGENT: Deploy field teams to high-risk areas immediately.",
+    "Consider expanding monitoring to adjacent areas showing signs of change."
+  ]
+}

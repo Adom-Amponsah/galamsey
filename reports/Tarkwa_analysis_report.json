@@ -1,0 +1,83 @@
+{
+  "aoi_name": "Tarkwa",
+  "description": "Major gold mining area in Western Region",
+  "risk_level": "High",
+  "analysis_date": "2025-08-27T07:59:07.101080",
+  "coordinates": [
+    -1.826,
+    5.278,
+    -1.766,
+    5.318
+  ],
+  "time_series_analysis": {
+    "processing_started": "2025-08-27T07:59:00.782466",
+    "aoi_size": [
+      664,
+      444
+    ],
+    "mining_areas": [
+      {
+        "bbox": [
+          612,
+          304,
+          36,
+          28
+        ],
+        "area_pixels": 634,
+        "area_hectares": 6.34
+      },
+      {
+        "bbox": [
+          584,
+          252,
+          66,
+          38
+        ],
+        "area_pixels": 1602,
+        "area_hectares": 16.02
+      },
+      {
+        "bbox": [
+          161,
+          135,
+          119,
+          159
+        ],
+        "area_pixels": 10144,
+        "area_hectares": 101.45
+      },
+      {
+        "bbox": [
+          155,
+          107,
+          32,
+          30
+        ],
+        "area_pixels": 674,
+        "area_hectares": 6.75
+      },
+      {
+        "bbox": [
+          111,
+          48,
+          54,
+          41
+        ],
+        "area_pixels": 1605,
+        "area_hectares": 16.05
+      }
+    ],
+    "change_metrics": {
+      "change_percentage": 38.88,
+      "changed_pixels": 114610,
+      "total_pixels": 294816,
+      "status": "completed"
+    },
+    "processing_completed": "2025-08-27T07:59:07.101080"
+  },
+  "recommendations": [
+    "HIGH PRIORITY: Significant environmental changes detected. Immediate field verification recommended.",
+    "Potential mining activity detected in 5 locations. GPS coordinates provided for field investigation."
+  ],
+  "status": "completed"
+}

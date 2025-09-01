@@ -1,0 +1,31 @@
+{
+  "aoi_name": "Prestea",
+  "description": "Historic mining town with ongoing activities",
+  "risk_level": "High",
+  "analysis_date": "2025-08-27T07:59:13.813878",
+  "coordinates": [
+    -2.167,
+    5.417,
+    -2.097,
+    5.457
+  ],
+  "time_series_analysis": {
+    "processing_started": "2025-08-27T07:59:07.101080",
+    "aoi_size": [
+      775,
+      443
+    ],
+    "mining_areas": [],
+    "change_metrics": {
+      "change_percentage": 25.22,
+      "changed_pixels": 86570,
+      "total_pixels": 343325,
+      "status": "completed"
+    },
+    "processing_completed": "2025-08-27T07:59:13.812867"
+  },
+  "recommendations": [
+    "HIGH PRIORITY: Significant environmental changes detected. Immediate field verification recommended."
+  ],
+  "status": "completed"
+}

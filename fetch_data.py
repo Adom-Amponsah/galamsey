@@ -14,6 +14,7 @@ from PIL import Image, ImageEnhance, ImageDraw, ImageFont
 import cv2
 from sklearn.cluster import KMeans
 import json
+import traceback
 
 # ================== CONFIGURATION ==================
 config = SHConfig()
@@ -165,6 +166,11 @@ class GalamseyMonitor:
         try:
             image_data = request.get_data()[0]
             
+            # Check if image data is valid
+            if image_data is None or image_data.size == 0:
+                print(f"[WARNING] No valid image data for {aoi_name} {analysis_type}")
+                return None, None
+            
             # Enhance image quality
             enhanced_image = self.enhance_image_quality(image_data)
             
@@ -178,170 +184,297 @@ class GalamseyMonitor:
             return filepath, enhanced_image
             
         except Exception as e:
-            print(f"[ERROR] Fetch failed for {aoi_name}: {e}")
+            print(f"[ERROR] Fetch failed for {aoi_name} {analysis_type}: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
             return None, None
 
     def enhance_image_quality(self, image_data):
         """Apply image enhancement techniques."""
-        # Convert to PIL Image
-        img = Image.fromarray(image_data)
-        
-        # Enhance contrast
-        enhancer = ImageEnhance.Contrast(img)
-        img = enhancer.enhance(1.2)
-        
-        # Enhance sharpness
-        enhancer = ImageEnhance.Sharpness(img)
-        img = enhancer.enhance(1.1)
-        
-        # Enhance color
-        enhancer = ImageEnhance.Color(img)
-        img = enhancer.enhance(1.1)
-        
-        return np.array(img)
+        try:
+            # Convert to PIL Image
+            img = Image.fromarray(image_data)
+            
+            # Enhance contrast
+            enhancer = ImageEnhance.Contrast(img)
+            img = enhancer.enhance(1.2)
+            
+            # Enhance sharpness
+            enhancer = ImageEnhance.Sharpness(img)
+            img = enhancer.enhance(1.1)
+            
+            # Enhance color
+            enhancer = ImageEnhance.Color(img)
+            img = enhancer.enhance(1.1)
+            
+            return np.array(img)
+            
+        except Exception as e:
+            print(f"[WARNING] Image enhancement failed, using original: {e}")
+            return image_data
 
     def detect_mining_areas(self, ndvi_image, water_image):
         """Detect potential mining areas using image analysis."""
-        # Convert to grayscale for analysis
-        ndvi_gray = cv2.cvtColor(ndvi_image, cv2.COLOR_RGB2GRAY)
-        
-        # Find low NDVI areas (potential bare soil/mining)
-        _, mining_mask = cv2.threshold(ndvi_gray, 50, 255, cv2.THRESH_BINARY_INV)
-        
-        # Find contours of mining areas
-        contours, _ = cv2.findContours(mining_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        
-        mining_areas = []
-        for contour in contours:
-            area = cv2.contourArea(contour)
-            if area > 100:  # Filter small noise
-                x, y, w, h = cv2.boundingRect(contour)
-                mining_areas.append({
-                    'bbox': [x, y, w, h],
-                    'area_pixels': area,
-                    'area_hectares': area * 0.01  # Rough conversion
-                })
-        
-        return mining_areas
+        try:
+            # Convert to grayscale for analysis
+            ndvi_gray = cv2.cvtColor(ndvi_image, cv2.COLOR_RGB2GRAY)
+            
+            # Find low NDVI areas (potential bare soil/mining)
+            _, mining_mask = cv2.threshold(ndvi_gray, 50, 255, cv2.THRESH_BINARY_INV)
+            
+            # Find contours of mining areas
+            contours, _ = cv2.findContours(mining_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            
+            mining_areas = []
+            for contour in contours:
+                area = cv2.contourArea(contour)
+                if area > 100:  # Filter small noise
+                    x, y, w, h = cv2.boundingRect(contour)
+                    mining_areas.append({
+                        'bbox': [int(x), int(y), int(w), int(h)],  # Convert to int for JSON serialization
+                        'area_pixels': int(area),  # Convert to int
+                        'area_hectares': round(area * 0.01, 2)  # Rough conversion
+                    })
+            
+            print(f"[INFO] Detected {len(mining_areas)} potential mining areas")
+            return mining_areas
+            
+        except Exception as e:
+            print(f"[ERROR] Mining area detection failed: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+            return []
 
     def calculate_change_metrics(self, before_image, after_image):
         """Calculate quantitative change metrics."""
-        # Convert to grayscale
-        before_gray = cv2.cvtColor(before_image, cv2.COLOR_RGB2GRAY)
-        after_gray = cv2.cvtColor(after_image, cv2.COLOR_RGB2GRAY)
-        
-        # Calculate difference
-        diff = cv2.absdiff(before_gray, after_gray)
-        
-        # Calculate change percentage
-        change_pixels = np.sum(diff > 30)  # Threshold for significant change
-        total_pixels = diff.shape[0] * diff.shape[1]
-        change_percentage = (change_pixels / total_pixels) * 100
-        
-        return {
-            'change_percentage': change_percentage,
-            'changed_pixels': change_pixels,
-            'total_pixels': total_pixels
-        }
+        try:
+            # Convert to grayscale
+            before_gray = cv2.cvtColor(before_image, cv2.COLOR_RGB2GRAY)
+            after_gray = cv2.cvtColor(after_image, cv2.COLOR_RGB2GRAY)
+            
+            # Calculate difference
+            diff = cv2.absdiff(before_gray, after_gray)
+            
+            # Calculate change percentage
+            change_pixels = int(np.sum(diff > 30))  # Threshold for significant change
+            total_pixels = int(diff.shape[0] * diff.shape[1])
+            change_percentage = round((change_pixels / total_pixels) * 100, 2)
+            
+            metrics = {
+                'change_percentage': change_percentage,
+                'changed_pixels': change_pixels,
+                'total_pixels': total_pixels,
+                'status': 'completed'
+            }
+            
+            print(f"[INFO] Change metrics calculated: {change_percentage}% change detected")
+            return metrics
+            
+        except Exception as e:
+            print(f"[ERROR] Change metrics calculation failed: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+            return {
+                'change_percentage': 0,
+                'changed_pixels': 0,
+                'total_pixels': 0,
+                'status': 'failed',
+                'error': str(e)
+            }
+
+    def safe_json_dump(self, data, filepath):
+        """Safely write JSON data with proper error handling."""
+        try:
+            # First, write to a temporary file
+            temp_filepath = filepath + '.tmp'
+            with open(temp_filepath, 'w') as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+            
+            # If successful, rename temp file to final file
+            os.rename(temp_filepath, filepath)
+            print(f"[SUCCESS] Report saved: {filepath}")
+            
+        except Exception as e:
+            print(f"[ERROR] Failed to save JSON report: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+            
+            # Try to save a minimal version
+            try:
+                minimal_data = {
+                    'aoi_name': data.get('aoi_name', 'unknown'),
+                    'error': 'Failed to save complete report',
+                    'error_details': str(e),
+                    'analysis_date': datetime.now().isoformat()
+                }
+                with open(filepath.replace('.json', '_minimal.json'), 'w') as f:
+                    json.dump(minimal_data, f, indent=2)
+                print(f"[INFO] Saved minimal report instead")
+            except:
+                print(f"[ERROR] Could not save even minimal report")
 
     def create_analysis_report(self, aoi_name, aoi_data, results):
         """Generate detailed analysis report."""
-        report = {
-            'aoi_name': aoi_name,
-            'description': aoi_data['description'],
-            'risk_level': aoi_data['risk_level'],
-            'analysis_date': datetime.now().isoformat(),
-            'coordinates': aoi_data['coords'],
-            'time_series_analysis': results,
-            'recommendations': self.generate_recommendations(results)
-        }
-        
-        # Save report
-        os.makedirs(f"reports", exist_ok=True)
-        report_path = f"reports/{aoi_name}_analysis_report.json"
-        with open(report_path, 'w') as f:
-            json.dump(report, f, indent=2)
-        
-        return report
+        try:
+            report = {
+                'aoi_name': aoi_name,
+                'description': aoi_data['description'],
+                'risk_level': aoi_data['risk_level'],
+                'analysis_date': datetime.now().isoformat(),
+                'coordinates': aoi_data['coords'],
+                'time_series_analysis': results,
+                'recommendations': self.generate_recommendations(results),
+                'status': 'completed'
+            }
+            
+            # Save report using safe method
+            os.makedirs('reports', exist_ok=True)
+            report_path = f"reports/{aoi_name}_analysis_report.json"
+            self.safe_json_dump(report, report_path)
+            
+            return report
+            
+        except Exception as e:
+            print(f"[ERROR] Report creation failed for {aoi_name}: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+            
+            # Create minimal error report
+            error_report = {
+                'aoi_name': aoi_name,
+                'status': 'failed',
+                'error': str(e),
+                'analysis_date': datetime.now().isoformat()
+            }
+            return error_report
 
     def generate_recommendations(self, results):
         """Generate recommendations based on analysis."""
-        recommendations = []
-        
-        # Analyze trends
-        if 'change_metrics' in results:
-            change_pct = results['change_metrics'].get('change_percentage', 0)
+        try:
+            recommendations = []
             
-            if change_pct > 15:
-                recommendations.append("HIGH PRIORITY: Significant environmental changes detected. Immediate field verification recommended.")
-            elif change_pct > 8:
-                recommendations.append("MEDIUM PRIORITY: Moderate changes observed. Schedule monitoring visit within 30 days.")
-            else:
-                recommendations.append("LOW PRIORITY: Minimal changes detected. Continue routine monitoring.")
-        
-        if 'mining_areas' in results and len(results['mining_areas']) > 0:
-            recommendations.append(f"Potential mining activity detected in {len(results['mining_areas'])} locations. GPS coordinates provided for field investigation.")
-        
-        return recommendations
+            # Analyze trends
+            if 'change_metrics' in results and 'change_percentage' in results['change_metrics']:
+                change_pct = results['change_metrics']['change_percentage']
+                
+                if change_pct > 15:
+                    recommendations.append("HIGH PRIORITY: Significant environmental changes detected. Immediate field verification recommended.")
+                elif change_pct > 8:
+                    recommendations.append("MEDIUM PRIORITY: Moderate changes observed. Schedule monitoring visit within 30 days.")
+                else:
+                    recommendations.append("LOW PRIORITY: Minimal changes detected. Continue routine monitoring.")
+            
+            if 'mining_areas' in results and len(results['mining_areas']) > 0:
+                recommendations.append(f"Potential mining activity detected in {len(results['mining_areas'])} locations. GPS coordinates provided for field investigation.")
+            
+            if not recommendations:
+                recommendations.append("Analysis completed successfully. Continue regular monitoring schedule.")
+                
+            return recommendations
+            
+        except Exception as e:
+            print(f"[WARNING] Recommendation generation failed: {e}")
+            return ["Error generating recommendations. Manual review required."]
 
     def process_aoi(self, aoi_name, aoi_data):
         """Process a single Area of Interest."""
-        coords = aoi_data['coords']
-        bbox = BBox(bbox=coords, crs=CRS.WGS84)
-        size = bbox_to_dimensions(bbox, resolution=10)
-        
-        print(f"\n=== Processing AOI: {aoi_name} ({size}) ===")
-        
-        results = {}
-        
-        # Fetch different types of analysis for recent period
-        recent_period = TIME_PERIODS['current']
-        baseline_period = TIME_PERIODS['baseline']
-        
-        # Get color images
-        recent_color_path, recent_color_img = self.fetch_enhanced_image(
-            aoi_name, bbox, size, recent_period, "color"
-        )
-        baseline_color_path, baseline_color_img = self.fetch_enhanced_image(
-            aoi_name, bbox, size, baseline_period, "color"
-        )
-        
-        # Get NDVI analysis
-        recent_ndvi_path, recent_ndvi_img = self.fetch_enhanced_image(
-            aoi_name, bbox, size, recent_period, "ndvi"
-        )
-        
-        # Get water analysis
-        recent_water_path, recent_water_img = self.fetch_enhanced_image(
-            aoi_name, bbox, size, recent_period, "water"
-        )
-        
-        if recent_ndvi_img is not None and recent_water_img is not None:
-            # Detect mining areas
-            mining_areas = self.detect_mining_areas(recent_ndvi_img, recent_water_img)
-            results['mining_areas'] = mining_areas
+        try:
+            coords = aoi_data['coords']
+            bbox = BBox(bbox=coords, crs=CRS.WGS84)
+            size = bbox_to_dimensions(bbox, resolution=10)
             
-        if recent_color_img is not None and baseline_color_img is not None:
-            # Calculate change metrics
-            change_metrics = self.calculate_change_metrics(baseline_color_img, recent_color_img)
-            results['change_metrics'] = change_metrics
+            print(f"\n=== Processing AOI: {aoi_name} ({size}) ===")
             
-            # Create comparison image
-            self.create_enhanced_comparison(
-                baseline_color_path, recent_color_path, 
-                f"data/{aoi_name}/{aoi_name}_COMPARISON.png",
-                aoi_name, change_metrics
+            results = {
+                'processing_started': datetime.now().isoformat(),
+                'aoi_size': size
+            }
+            
+            # Fetch different types of analysis for recent period
+            recent_period = TIME_PERIODS['current']
+            baseline_period = TIME_PERIODS['baseline']
+            
+            print(f"[INFO] Analyzing periods: {baseline_period} vs {recent_period}")
+            
+            # Get color images
+            recent_color_path, recent_color_img = self.fetch_enhanced_image(
+                aoi_name, bbox, size, recent_period, "color"
             )
-        
-        # Generate report
-        report = self.create_analysis_report(aoi_name, aoi_data, results)
-        self.results[aoi_name] = report
-        
-        return results
+            baseline_color_path, baseline_color_img = self.fetch_enhanced_image(
+                aoi_name, bbox, size, baseline_period, "color"
+            )
+            
+            # Get NDVI analysis
+            recent_ndvi_path, recent_ndvi_img = self.fetch_enhanced_image(
+                aoi_name, bbox, size, recent_period, "ndvi"
+            )
+            
+            # Get water analysis
+            recent_water_path, recent_water_img = self.fetch_enhanced_image(
+                aoi_name, bbox, size, recent_period, "water"
+            )
+            
+            # Process mining area detection if NDVI and water images are available
+            if recent_ndvi_img is not None and recent_water_img is not None:
+                print("[INFO] Detecting mining areas...")
+                mining_areas = self.detect_mining_areas(recent_ndvi_img, recent_water_img)
+                results['mining_areas'] = mining_areas
+            else:
+                print("[WARNING] Skipping mining area detection - missing NDVI or water images")
+                results['mining_areas'] = []
+                
+            # Process change detection if both baseline and recent images are available
+            if recent_color_img is not None and baseline_color_img is not None:
+                print("[INFO] Calculating change metrics...")
+                change_metrics = self.calculate_change_metrics(baseline_color_img, recent_color_img)
+                results['change_metrics'] = change_metrics
+                
+                # Create comparison image
+                if recent_color_path and baseline_color_path:
+                    print("[INFO] Creating comparison image...")
+                    self.create_enhanced_comparison(
+                        baseline_color_path, recent_color_path, 
+                        f"data/{aoi_name}/{aoi_name}_COMPARISON.png",
+                        aoi_name, change_metrics
+                    )
+            else:
+                print("[WARNING] Skipping change detection - missing baseline or recent images")
+                results['change_metrics'] = {
+                    'status': 'skipped',
+                    'reason': 'missing_images',
+                    'change_percentage': 0,
+                    'changed_pixels': 0,
+                    'total_pixels': 0
+                }
+            
+            results['processing_completed'] = datetime.now().isoformat()
+            
+            # Generate report
+            print(f"[INFO] Generating report for {aoi_name}...")
+            report = self.create_analysis_report(aoi_name, aoi_data, results)
+            self.results[aoi_name] = report
+            
+            print(f"[SUCCESS] Completed processing {aoi_name}")
+            return results
+            
+        except Exception as e:
+            print(f"[ERROR] Processing failed for {aoi_name}: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+            
+            # Still try to create an error report
+            error_results = {
+                'status': 'failed',
+                'error': str(e),
+                'processing_started': datetime.now().isoformat()
+            }
+            
+            error_report = self.create_analysis_report(aoi_name, aoi_data, error_results)
+            self.results[aoi_name] = error_report
+            
+            return error_results
 
     def create_enhanced_comparison(self, before_path, after_path, output_path, aoi_name, metrics):
         """Create enhanced side-by-side comparison with annotations."""
         try:
+            if not os.path.exists(before_path) or not os.path.exists(after_path):
+                print(f"[WARNING] Comparison skipped - missing image files")
+                return
+                
             img_before = Image.open(before_path)
             img_after = Image.open(after_path)
             
@@ -366,79 +499,125 @@ class GalamseyMonitor:
             
             # Title
             draw.text((padding, 10), f"{aoi_name} - Mining Activity Analysis", fill="black", font=font)
-            draw.text((padding, 30), f"Change Detected: {metrics['change_percentage']:.2f}%", fill="red", font=font)
+            
+            # Handle metrics safely
+            change_pct = metrics.get('change_percentage', 0) if isinstance(metrics, dict) else 0
+            draw.text((padding, 30), f"Change Detected: {change_pct:.2f}%", fill="red", font=font)
             
             # Labels
             draw.text((padding, text_height - 25), "Baseline (2017)", fill="blue", font=font)
             draw.text((img_before.width + padding * 2, text_height - 25), "Current (2024-2025)", fill="red", font=font)
             
+            # Ensure output directory exists
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
             combined.save(output_path)
             print(f"[SUCCESS] Enhanced comparison saved: {output_path}")
             
         except Exception as e:
             print(f"[ERROR] Enhanced comparison failed: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
 
     def generate_summary_report(self):
         """Generate overall summary report."""
-        summary = {
-            'analysis_date': datetime.now().isoformat(),
-            'total_aois_analyzed': len(self.results),
-            'high_risk_areas': [],
-            'medium_risk_areas': [],
-            'low_risk_areas': [],
-            'overall_recommendations': []
-        }
-        
-        for aoi_name, report in self.results.items():
-            change_pct = report.get('time_series_analysis', {}).get('change_metrics', {}).get('change_percentage', 0)
-            mining_areas = len(report.get('time_series_analysis', {}).get('mining_areas', []))
-            
-            risk_assessment = {
-                'name': aoi_name,
-                'change_percentage': change_pct,
-                'mining_areas_detected': mining_areas,
-                'risk_level': report['risk_level']
+        try:
+            summary = {
+                'analysis_date': datetime.now().isoformat(),
+                'total_aois_analyzed': len(self.results),
+                'successful_analyses': 0,
+                'failed_analyses': 0,
+                'high_risk_areas': [],
+                'medium_risk_areas': [],
+                'low_risk_areas': [],
+                'overall_recommendations': []
             }
             
-            if change_pct > 15 or mining_areas > 5:
-                summary['high_risk_areas'].append(risk_assessment)
-            elif change_pct > 8 or mining_areas > 2:
-                summary['medium_risk_areas'].append(risk_assessment)
-            else:
-                summary['low_risk_areas'].append(risk_assessment)
-        
-        # Overall recommendations
-        if len(summary['high_risk_areas']) > 0:
-            summary['overall_recommendations'].append("URGENT: Deploy field teams to high-risk areas immediately.")
-        
-        summary['overall_recommendations'].append(f"Continue monitoring {len(summary['medium_risk_areas'])} medium-risk locations.")
-        summary['overall_recommendations'].append("Consider expanding monitoring to adjacent areas showing signs of change.")
-        
-        # Save summary
-        with open('reports/galamsey_summary_report.json', 'w') as f:
-            json.dump(summary, f, indent=2)
-        
-        print(f"\n=== SUMMARY REPORT ===")
-        print(f"High Risk Areas: {len(summary['high_risk_areas'])}")
-        print(f"Medium Risk Areas: {len(summary['medium_risk_areas'])}")
-        print(f"Low Risk Areas: {len(summary['low_risk_areas'])}")
-        
-        return summary
+            for aoi_name, report in self.results.items():
+                try:
+                    if report.get('status') == 'failed':
+                        summary['failed_analyses'] += 1
+                        continue
+                        
+                    summary['successful_analyses'] += 1
+                    
+                    # Extract metrics safely
+                    time_series = report.get('time_series_analysis', {})
+                    change_metrics = time_series.get('change_metrics', {})
+                    change_pct = change_metrics.get('change_percentage', 0)
+                    mining_areas = len(time_series.get('mining_areas', []))
+                    
+                    risk_assessment = {
+                        'name': aoi_name,
+                        'change_percentage': change_pct,
+                        'mining_areas_detected': mining_areas,
+                        'risk_level': report.get('risk_level', 'Unknown')
+                    }
+                    
+                    if change_pct > 15 or mining_areas > 5:
+                        summary['high_risk_areas'].append(risk_assessment)
+                    elif change_pct > 8 or mining_areas > 2:
+                        summary['medium_risk_areas'].append(risk_assessment)
+                    else:
+                        summary['low_risk_areas'].append(risk_assessment)
+                        
+                except Exception as e:
+                    print(f"[WARNING] Error processing summary for {aoi_name}: {e}")
+                    summary['failed_analyses'] += 1
+            
+            # Overall recommendations
+            if len(summary['high_risk_areas']) > 0:
+                summary['overall_recommendations'].append("URGENT: Deploy field teams to high-risk areas immediately.")
+            
+            if len(summary['medium_risk_areas']) > 0:
+                summary['overall_recommendations'].append(f"Continue monitoring {len(summary['medium_risk_areas'])} medium-risk locations.")
+                
+            summary['overall_recommendations'].append("Consider expanding monitoring to adjacent areas showing signs of change.")
+            
+            if summary['failed_analyses'] > 0:
+                summary['overall_recommendations'].append(f"Review {summary['failed_analyses']} failed analyses and retry if needed.")
+            
+            # Save summary using safe method
+            os.makedirs('reports', exist_ok=True)
+            self.safe_json_dump(summary, 'reports/galamsey_summary_report.json')
+            
+            print(f"\n=== SUMMARY REPORT ===")
+            print(f"Total AOIs: {summary['total_aois_analyzed']}")
+            print(f"Successful: {summary['successful_analyses']}")
+            print(f"Failed: {summary['failed_analyses']}")
+            print(f"High Risk Areas: {len(summary['high_risk_areas'])}")
+            print(f"Medium Risk Areas: {len(summary['medium_risk_areas'])}")
+            print(f"Low Risk Areas: {len(summary['low_risk_areas'])}")
+            
+            return summary
+            
+        except Exception as e:
+            print(f"[ERROR] Summary report generation failed: {e}")
+            print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+            return None
 
 # ================== MAIN EXECUTION ==================
 def main():
-    monitor = GalamseyMonitor(config)
-    
-    # Process all AOIs
-    for aoi_name, aoi_data in AOIS.items():
-        try:
-            monitor.process_aoi(aoi_name, aoi_data)
-        except Exception as e:
-            print(f"[ERROR] Failed to process {aoi_name}: {e}")
-    
-    # Generate summary report
-    monitor.generate_summary_report()
-    print("\n[INFO] Analysis complete. Check the 'reports' folder for detailed results.")
+    try:
+        print("=== Starting Galamsey Monitoring Analysis ===")
+        monitor = GalamseyMonitor(config)
+        
+        # Process all AOIs
+        for i, (aoi_name, aoi_data) in enumerate(AOIS.items(), 1):
+            print(f"\n[INFO] Processing AOI {i}/{len(AOIS)}: {aoi_name}")
+            try:
+                monitor.process_aoi(aoi_name, aoi_data)
+            except Exception as e:
+                print(f"[ERROR] Failed to process {aoi_name}: {e}")
+                print(f"[ERROR] Full traceback: {traceback.format_exc()}")
+                continue
+        
+        # Generate summary report
+        print(f"\n[INFO] Generating summary report...")
+        monitor.generate_summary_report()
+        print(f"\n[INFO] Analysis complete. Check the 'reports' folder for detailed results.")
+        
+    except Exception as e:
+        print(f"[CRITICAL ERROR] Main execution failed: {e}")
+        print(f"[CRITICAL ERROR] Full traceback: {traceback.format_exc()}")
 
 if __name__ == "__main__":
     main()

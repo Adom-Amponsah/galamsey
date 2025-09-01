@@ -1,0 +1,31 @@
+{
+  "aoi_name": "Dunkwa_On_Offin",
+  "description": "Mining activities along Offin River",
+  "risk_level": "Medium",
+  "analysis_date": "2025-08-27T07:59:20.755069",
+  "coordinates": [
+    -1.812,
+    6.088,
+    -1.752,
+    6.128
+  ],
+  "time_series_analysis": {
+    "processing_started": "2025-08-27T07:59:13.895982",
+    "aoi_size": [
+      663,
+      444
+    ],
+    "mining_areas": [],
+    "change_metrics": {
+      "change_percentage": 19.44,
+      "changed_pixels": 57234,
+      "total_pixels": 294372,
+      "status": "completed"
+    },
+    "processing_completed": "2025-08-27T07:59:20.755069"
+  },
+  "recommendations": [
+    "HIGH PRIORITY: Significant environmental changes detected. Immediate field verification recommended."
+  ],
+  "status": "completed"
+}
